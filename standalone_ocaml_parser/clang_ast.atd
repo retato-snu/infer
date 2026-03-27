@@ -1,0 +1,789 @@
+type pointer = int
+type source_file = string
+type source_location = {
+  ?file <ocaml mutable> : source_file option;
+  ?line <ocaml mutable> : int option;
+  ?column <ocaml mutable> : int option;
+  ~is_macro: bool;
+  ?macro_file <ocaml mutable> : source_file option;
+  ?macro_line <ocaml mutable> : int option;
+} <ocaml field_prefix="sl_" validator="Clang_ast_visit.visit_source_loc">
+type source_range = (source_location * source_location)
+type qual_type = {
+  type_ptr : type_ptr;
+  ~is_const : bool;
+  ~is_restrict : bool;
+  ~is_volatile : bool;
+} <ocaml field_prefix="qt_">
+type named_decl_info = {
+  name : string;
+  qual_name : string list;
+} <ocaml field_prefix="ni_">
+type decl_ref = {
+  kind : decl_kind;
+  decl_pointer : pointer;
+  ?name : named_decl_info option;
+  ~is_hidden : bool;
+  ?qual_type : qual_type option
+} <ocaml field_prefix="dr_">
+type decl_kind = [
+]
+#define decl_context_tuple decl list * decl_context_info
+type decl_context_info = {
+  ~has_external_lexical_storage : bool;
+  ~has_external_visible_storage : bool
+} <ocaml field_prefix="dci_">
+type lookups = {
+  decl_ref : decl_ref;
+  ?primary_context_pointer : pointer option;
+  lookups : lookup list;
+  ~has_undeserialized_decls : bool;
+} <ocaml field_prefix="lups_">
+type lookup = {
+  decl_name : string;
+  decl_refs : decl_ref list;
+} <ocaml field_prefix="lup_">
+type access_specifier = [ None | Public | Protected | Private ]
+type cxx_ctor_initializer = {
+  subject : cxx_ctor_initializer_subject;
+  source_range : source_range;
+  ?init_expr : stmt option;
+} <ocaml field_prefix="xci_">
+type cxx_ctor_initializer_subject = [
+  Member of decl_ref
+| Delegating of type_ptr
+| BaseClass of (type_ptr * bool)
+]
+type declaration_name = {
+  kind : declaration_name_kind;
+  name : string;
+}  <ocaml field_prefix="dn_">
+type declaration_name_kind = [
+  Identifier
+| ObjCZeroArgSelector
+| ObjCOneArgSelector
+| ObjCMultiArgSelector
+| CXXConstructorName
+| CXXDestructorName
+| CXXConversionFunctionName
+| CXXOperatorName
+| CXXLiteralOperatorName
+| CXXUsingDirective
+| CXXDeductionGuideName
+]
+type nested_name_specifier_loc = {
+  kind : specifier_kind;
+  ?ref : decl_ref option;
+} <ocaml field_prefix="nnsl_">
+type specifier_kind = [
+   Identifier
+ | Namespace
+ | NamespaceAlias
+ | TypeSpec
+ | TypeSpecWithTemplate
+ | Global
+ | Super
+]
+#define decl_tuple decl_info
+type decl_info = {
+  pointer : pointer;
+  ?parent_pointer : pointer option;
+  source_range : source_range;
+  ?owning_module : string option;
+  ~is_hidden : bool;
+  ~is_implicit : bool;
+  ~is_used : bool;
+  ~is_this_declaration_referenced : bool;
+  ~is_invalid_decl : bool;
+  ~attributes : attribute list;
+  ?full_comment : comment option;
+  ~access <ocaml default="`None"> : access_specifier
+} <ocaml field_prefix="di_">
+#define captured_decl_tuple decl_tuple * decl_context_tuple
+#define linkage_spec_decl_tuple decl_tuple * decl_context_tuple
+#define namespace_decl_tuple named_decl_tuple * decl_context_tuple * namespace_decl_info
+type namespace_decl_info = {
+  ~is_inline : bool;
+} <ocaml field_prefix="ndi_">
+#define obj_c_container_decl_tuple named_decl_tuple * decl_context_tuple
+type tag_kind = [
+  TTK_Struct
+| TTK_Interface
+| TTK_Union
+| TTK_Class
+| TTK_Enum
+]
+#define tag_decl_tuple type_decl_tuple * decl_context_tuple * tag_kind
+#define type_decl_tuple named_decl_tuple * type_ptr
+#define value_decl_tuple named_decl_tuple * qual_type
+type input_kind = [
+  IK_None
+| IK_Asm
+| IK_C
+| IK_CXX
+| IK_ObjC
+| IK_ObjCXX
+| IK_OpenCL
+| IK_CUDA
+| IK_HIP
+| IK_RenderScript
+| IK_LLVM_IR
+| IK_HLSL
+]
+type integer_type_widths = {
+char_type : int;
+short_type : int;
+int_type : int;
+long_type : int;
+longlong_type : int;
+} <ocaml field_prefix="itw_">
+#define translation_unit_decl_tuple decl_tuple * decl_context_tuple * translation_unit_decl_info
+type  translation_unit_decl_info = {
+  input_path : source_file;
+  input_kind : input_kind;
+  integer_type_widths : integer_type_widths;
+  ~is_objc_arc_on : bool;
+  types : c_type list;
+} <ocaml field_prefix="tudi_">
+#define named_decl_tuple decl_tuple * named_decl_info
+#define typedef_decl_tuple typedef_name_decl_tuple * typedef_decl_info
+type typedef_decl_info = {
+  ~is_module_private : bool
+} <ocaml field_prefix="tdi_">
+#define enum_decl_tuple tag_decl_tuple * enum_decl_info
+type enum_decl_info = {
+  ?scope : enum_decl_scope option;
+  ~is_module_private : bool
+} <ocaml field_prefix="edi_">
+type enum_decl_scope = [Class | Struct]
+#define record_decl_tuple tag_decl_tuple * record_decl_info
+type record_decl_info = {
+  definition_ptr : pointer;
+  ~is_module_private : bool;
+  ~is_complete_definition : bool;
+  ~is_dependent_type : bool;
+} <ocaml field_prefix="rdi_">
+#define enum_constant_decl_tuple value_decl_tuple * enum_constant_decl_info
+type enum_constant_decl_info = {
+  ?init_expr : stmt option
+} <ocaml field_prefix="ecdi_">
+#define indirect_field_decl_tuple value_decl_tuple * decl_ref list
+#define function_decl_tuple declarator_decl_tuple * function_decl_info
+type function_decl_info = {
+  ?mangled_name : string option;
+  ~is_cpp : bool;
+  ~is_inline : bool;
+  ~is_module_private : bool;
+  ~is_pure : bool;
+  ~is_deleted : bool;
+  ~is_no_return : bool;
+  ~is_constexpr : bool;
+  ~is_variadic : bool;
+  ~is_static : bool;
+  ~parameters : decl list;
+  ?decl_ptr_with_body : pointer option;
+  ?body : stmt option;
+  ?template_specialization : template_specialization_info option;
+  ?point_of_instantiation : source_location option
+} <ocaml field_prefix="fdi_">
+#define field_decl_tuple declarator_decl_tuple * field_decl_info
+type field_decl_info = {
+  ~is_mutable : bool;
+  ~is_module_private : bool;
+  ?init_expr : stmt option;
+  ?bit_width_expr : stmt option
+} <ocaml field_prefix="fldi_">
+type var_decl_info = {
+  ~is_global : bool;
+  ~is_extern : bool;
+  ~is_static : bool;
+  ~is_static_local : bool;
+  ~is_static_data_member : bool;
+  ~is_constexpr : bool;
+  ~is_init_ice : bool;
+  ?init_expr : stmt option;
+  ~is_init_expr_cxx11_constant: bool;
+  ?parm_index_in_function : int option;
+} <ocaml field_prefix="vdi_">
+#define var_decl_tuple declarator_decl_tuple * var_decl_info
+#define import_decl_tuple decl_tuple * string
+#define using_directive_decl_tuple named_decl_tuple * using_directive_decl_info
+type using_directive_decl_info = {
+  using_location : source_location;
+  namespace_key_location : source_location;
+  nested_name_specifier_locs : nested_name_specifier_loc list;
+  ?nominated_namespace : decl_ref option;
+} <ocaml field_prefix="uddi_">
+#define namespace_alias_decl_tuple named_decl_tuple * namespace_alias_decl_info
+type namespace_alias_decl_info = {
+  namespace_loc : source_location;
+  target_name_loc : source_location;
+  nested_name_specifier_locs : nested_name_specifier_loc list;
+  namespace : decl_ref;
+} <ocaml field_prefix="nadi_">
+type lambda_capture_info = {
+  capture_kind : lambda_capture_kind;
+  ~capture_this : bool;
+  ~capture_variable : bool;
+  ~capture_VLAtype : bool;
+  ?init_captured_vardecl : decl option;
+  ?captured_var : decl_ref option;
+  ~is_implicit : bool;
+  location : source_range;
+  ~is_pack_expansion: bool;
+} <ocaml field_prefix="lci_">
+type lambda_capture_kind = [
+        | LCK_This
+        | LCK_ByCopy
+        | LCK_ByRef
+        | LCK_VLAType
+        | LCK_StarThis]
+#define cxx_record_decl_tuple record_decl_tuple * cxx_record_decl_info
+type cxx_record_decl_info = {
+  ~bases : type_ptr list;
+  ~vbases : type_ptr list;
+  ~transitive_vbases : type_ptr list;
+  ~is_pod : bool;
+  ~is_trivially_copyable : bool;
+  ?destructor : decl_ref option;
+  ?lambda_call_operator : decl_ref option;
+  ~lambda_captures : lambda_capture_info list;
+} <ocaml field_prefix="xrdi_">
+type template_instantiation_arg_info = [
+  | Null
+  | Type of qual_type
+  | Declaration of pointer
+  | NullPtr
+  | Integral of string
+  | Template
+  | TemplateExpansion
+  | Expression
+  | Pack of template_instantiation_arg_info list
+]
+type template_specialization_info = {
+  template_decl : pointer;
+  ~specialization_args : template_instantiation_arg_info list;
+} <ocaml field_prefix="tsi_">
+#define class_template_specialization_decl_tuple cxx_record_decl_tuple * string * source_location * template_specialization_info
+#define var_template_specialization_decl_tuple template_instantiation_arg_info list * var_decl_tuple
+#define decomposition_decl_tuple var_decl_tuple * decl list
+#define binding_decl_tuple value_decl_tuple * binding_decl_info
+type binding_decl_info = {
+ ?binding_var: var_decl_info option;
+ ?bound_decl_type: qual_type option;
+}
+#define cxx_method_decl_tuple function_decl_tuple * cxx_method_decl_info
+type cxx_method_decl_info = {
+  ~is_virtual : bool;
+  ~is_static : bool;
+  ~is_const : bool;
+  ~is_copy_assignment : bool;
+  ~is_copy_constructor : bool;
+  ~is_move_constructor : bool;
+  ~cxx_ctor_initializers : cxx_ctor_initializer list;
+  ~overriden_methods : decl_ref list;
+} <ocaml field_prefix="xmdi_">
+#define class_template_decl_tuple redeclarable_template_decl_tuple * template_decl_info
+type template_decl_info = {
+  ~specializations : decl list;
+} <ocaml field_prefix="tdi_">
+#define function_template_decl_tuple redeclarable_template_decl_tuple * template_decl_info
+#define friend_decl_tuple decl_tuple * friend_info
+type friend_info = [ Type of type_ptr | Decl of decl ]
+#define obj_c_ivar_decl_tuple field_decl_tuple * obj_c_ivar_decl_info
+type obj_c_ivar_decl_info = {
+  ~is_synthesize : bool;
+  ~access_control <ocaml default="`None"> : obj_c_access_control;
+} <ocaml field_prefix="ovdi_">
+type obj_c_access_control = [ None | Private | Protected | Public | Package
+]
+#define obj_c_method_decl_tuple named_decl_tuple * obj_c_method_decl_info
+type obj_c_method_decl_info = {
+  ~is_instance_method : bool;
+  result_type : qual_type;
+  ~is_property_accessor : bool;
+  ?property_decl : decl_ref option;
+  ~parameters : decl list;
+  ~implicit_parameters : decl list;
+  ~is_variadic : bool;
+  ~is_overriding : bool;
+  ~is_optional : bool;
+  ?body : stmt option;
+  ~mangled_name : string;
+} <ocaml field_prefix="omdi_">
+#define obj_c_category_decl_tuple obj_c_container_decl_tuple * obj_c_category_decl_info
+type obj_c_category_decl_info = {
+  ?class_interface : decl_ref option;
+  ?implementation : decl_ref option;
+  ~protocols : decl_ref list;
+} <ocaml field_prefix="odi_">
+#define obj_c_category_impl_decl_tuple obj_c_impl_decl_tuple * obj_c_category_impl_decl_info
+type obj_c_category_impl_decl_info = {
+  ?class_interface : decl_ref option;
+  ?category_decl : decl_ref option;
+} <ocaml field_prefix="ocidi_">
+#define obj_c_protocol_decl_tuple obj_c_container_decl_tuple * obj_c_protocol_decl_info
+type obj_c_protocol_decl_info = {
+  ~protocols : decl_ref list;
+} <ocaml field_prefix="opcdi_">
+#define obj_c_interface_decl_tuple obj_c_container_decl_tuple * obj_c_interface_decl_info
+type obj_c_interface_decl_info = {
+  ?super : decl_ref option;
+  ?implementation : decl_ref option;
+  ~protocols : decl_ref list;
+  ~known_categories : decl_ref list;
+} <ocaml field_prefix="otdi_">
+#define obj_c_implementation_decl_tuple obj_c_impl_decl_tuple * obj_c_implementation_decl_info
+type obj_c_implementation_decl_info = {
+  ?super : decl_ref option;
+  ?class_interface : decl_ref option;
+  ~ivar_initializers : cxx_ctor_initializer list;
+} <ocaml field_prefix="oidi_">
+#define obj_c_compatible_alias_decl_tuple named_decl_tuple * obj_c_compatible_alias_decl_info
+type obj_c_compatible_alias_decl_info = {
+  ?class_interface : decl_ref option;
+} <ocaml field_prefix="ocadi_">
+#define obj_c_property_decl_tuple named_decl_tuple * obj_c_property_decl_info
+type obj_c_property_decl_info = {
+  qual_type : qual_type;
+  ?getter_method : decl_ref option;
+  ?setter_method : decl_ref option;
+  ?ivar_decl : decl_ref option;
+  ~property_control <ocaml default="`None"> : obj_c_property_control;
+  ~property_attributes : property_attribute list
+} <ocaml field_prefix="opdi_">
+type obj_c_property_control = [ None | Required | Optional ]
+type property_attribute = [
+  Readonly
+| Assign
+| Readwrite
+| Retain
+| Copy
+| Nonatomic
+| Atomic
+| Weak
+| Strong
+| Unsafe_unretained
+| ExplicitGetter
+| ExplicitSetter
+]
+#define obj_c_property_impl_decl_tuple decl_tuple * obj_c_property_impl_decl_info
+type obj_c_property_impl_decl_info = {
+  implementation : property_implementation;
+  ?property_decl : decl_ref option;
+  ?ivar_decl : decl_ref option;
+} <ocaml field_prefix="opidi_">
+type property_implementation = [ Synthesize | Dynamic ]
+#define block_decl_tuple decl_tuple * block_decl_info
+type block_decl_info = {
+  ~parameters : decl list;
+  ~is_variadic : bool;
+  ~captures_cxx_this : bool;
+  ~captured_variables : block_captured_variable list;
+  ?body : stmt option;
+  ~mangled_name : string;
+} <ocaml field_prefix="bdi_">
+type block_captured_variable = {
+   ~is_by_ref : bool;
+   ~is_nested : bool;
+   ?variable : decl_ref option;
+   ?copy_expr : stmt option
+} <ocaml field_prefix="bcv_">
+type decl = [
+] <ocaml repr="classic" validator="Clang_ast_visit.visit_decl">
+#define stmt_tuple stmt_info * stmt list
+type stmt_info = {
+  pointer : pointer;
+  source_range : source_range;
+} <ocaml field_prefix="si_">
+#define decl_stmt_tuple stmt_tuple * decl list
+#define if_stmt_tuple stmt_tuple * if_stmt_info
+type if_stmt_info = {
+  ?init : pointer option;
+  ?cond_var : stmt option;
+  cond : pointer;
+  then : pointer;
+  ?else : (pointer * source_location) option;
+} <ocaml field_prefix="isi_">
+#define switch_stmt_tuple stmt_tuple * switch_stmt_info
+type switch_stmt_info = {
+  ?init : pointer option;
+  ?cond_var : stmt option;
+  cond : pointer;
+  body : pointer;
+  ~is_all_enum_cases_covered : bool;
+} <ocaml field_prefix="ssi_">
+#define attributed_stmt_tuple stmt_tuple * attribute list
+#define label_stmt_tuple stmt_tuple * string
+#define goto_stmt_tuple stmt_tuple * goto_stmt_info
+type goto_stmt_info = {
+  label : string;
+  pointer : pointer
+} <ocaml field_prefix="gsi_">
+#define cxx_catch_stmt_tuple stmt_tuple * cxx_catch_stmt_info
+type cxx_catch_stmt_info = {
+  ?variable : decl option
+} <ocaml field_prefix="xcsi_">
+#define coreturn_stmt_tuple stmt_tuple * coreturn_stmt_info
+type coreturn_stmt_info = {
+  ?operand: stmt option;
+  ?promise_call: stmt option;
+} <ocaml field_prefix="coret_">
+#define coroutine_body_stmt_tuple stmt_tuple * coro_body_stmt_info
+type coro_body_stmt_info = {
+  body: pointer;
+  promise_decl_stmt: pointer;
+  return_value: stmt;
+} <ocaml field_prefix="cbs_">
+#define expr_tuple stmt_tuple * expr_info
+type expr_info = {
+  qual_type : qual_type;
+  ~value_kind <ocaml default="`RValue"> : value_kind;
+  ~object_kind <ocaml default="`Ordinary"> : object_kind;
+} <ocaml field_prefix="ei_">
+type value_kind = [ RValue | LValue | XValue ]
+type object_kind = [ Ordinary | BitField | ObjCProperty | ObjCSubscript |
+VectorComponent ]
+type cxx_base_specifier = {
+  name : string;
+  ~virtual : bool;
+} <ocaml field_prefix="xbs_">
+type cast_kind = [
+]
+#define cast_expr_tuple expr_tuple * cast_expr_info
+type cast_expr_info = {
+  cast_kind : cast_kind;
+  base_path : cxx_base_specifier list;
+} <ocaml field_prefix="cei_">
+#define explicit_cast_expr_tuple cast_expr_tuple * qual_type
+#define implicit_cast_expr_tuple cast_expr_tuple * bool
+type obj_c_bridge_cast_kind = [
+  OBC_BridgeRetained
+| OBC_Bridge
+| OBC_BridgeTransfer
+]
+#define obj_c_bridged_cast_expr_tuple explicit_cast_expr_tuple * obj_c_bridged_cast_expr_info
+type obj_c_bridged_cast_expr_info = {
+  cast_kind : obj_c_bridge_cast_kind;
+} <ocaml field_prefix="obcei_">
+#define decl_ref_expr_tuple expr_tuple * decl_ref_expr_info
+type decl_ref_expr_info = {
+  ?decl_ref : decl_ref option;
+} <ocaml field_prefix="drti_">
+#define overload_expr_tuple expr_tuple * overload_expr_info
+type overload_expr_info = {
+  ~decls : decl_ref list;
+  name : declaration_name;
+} <ocaml field_prefix="oei_">
+#define unresolved_lookup_expr_tuple overload_expr_tuple * unresolved_lookup_expr_info
+type unresolved_lookup_expr_info = {
+  ~requires_ADL : bool;
+  ?naming_class : decl_ref option;
+} <ocaml field_prefix="ulei_">
+#define obj_c_ivar_ref_expr_tuple expr_tuple * obj_c_ivar_ref_expr_info
+type obj_c_ivar_ref_expr_info = {
+  decl_ref : decl_ref;
+  pointer : pointer;
+  ~is_free_ivar : bool
+} <ocaml field_prefix="ovrei_">
+#define predefined_expr_tuple expr_tuple * predefined_expr_type
+type predefined_expr_type = [
+| Func
+| Function
+| LFunction
+| FuncDName
+| FuncSig
+| LFuncSig
+| PrettyFunction
+| PrettyFunctionNoVirtual
+]
+#define character_literal_tuple expr_tuple * int
+#define integer_literal_tuple expr_tuple * integer_literal_info
+type integer_literal_info = {
+  ~is_signed : bool;
+  bitwidth : int;
+  value : string;
+} <ocaml field_prefix="ili_">
+#define fixed_point_literal_tuple expr_tuple * string
+#define floating_literal_tuple expr_tuple * string
+#define string_literal_tuple expr_tuple * string list
+#define offset_of_expr_tuple expr_tuple * offset_of_expr_info
+type offset_of_expr_info = {
+  ?literal : integer_literal_info option;
+} <ocaml field_prefix="ooe_">
+#define unary_operator_tuple expr_tuple * unary_operator_info
+type unary_operator_info = {
+  kind : unary_operator_kind;
+  ~is_postfix : bool;
+} <ocaml field_prefix="uoi_">
+type unary_operator_kind = [
+]
+#define unary_expr_or_type_trait_expr_tuple expr_tuple * unary_expr_or_type_trait_expr_info
+type unary_expr_or_type_trait_expr_info = {
+  kind : unary_expr_or_type_trait_kind;
+  qual_type : qual_type
+} <ocaml field_prefix="uttei_">
+type unary_expr_or_type_trait_kind = [
+| AlignOf
+| OpenMPRequiredSimdAlign
+| PreferredAlignOf
+| SizeOf
+| SizeOfWithSize of int
+| VecStep
+| VectorElements
+]
+#define member_expr_tuple expr_tuple * member_expr_info
+type member_expr_info = {
+  ~is_arrow : bool;
+  ~performs_virtual_dispatch : bool;
+  name : named_decl_info;
+  decl_ref : decl_ref
+} <ocaml field_prefix="mei_">
+#define ext_vector_element_tuple expr_tuple * string
+#define binary_operator_tuple expr_tuple * binary_operator_info
+type binary_operator_info = {
+  kind : binary_operator_kind
+} <ocaml field_prefix="boi_">
+type binary_operator_kind = [
+]
+#define compound_assign_operator_tuple binary_operator_tuple * compound_assign_operator_info
+type compound_assign_operator_info = {
+  lhs_type : qual_type;
+  result_type : qual_type;
+} <ocaml field_prefix="caoi_">
+#define atomic_expr_tuple expr_tuple * atomic_expr_info
+type atomic_expr_info = {
+  kind : atomic_expr_kind
+} <ocaml field_prefix="aei_">
+type atomic_expr_kind = [
+]
+#define block_expr_tuple expr_tuple * decl
+#define opaque_value_expr_tuple expr_tuple * opaque_value_expr_info
+type  opaque_value_expr_info = {
+  ?source_expr : stmt option;
+} <ocaml field_prefix="ovei_">
+#define addr_label_expr_tuple expr_tuple * addr_label_expr_info
+type addr_label_expr_info = {
+  label : string;
+  pointer : pointer;
+} <ocaml field_prefix="alei_">
+#define cxx_named_cast_expr_tuple explicit_cast_expr_tuple * string
+#define cxx_bool_literal_expr_tuple expr_tuple * int
+#define cxx_construct_expr_tuple expr_tuple * cxx_construct_expr_info
+type cxx_construct_expr_info = {
+  decl_ref : decl_ref;
+  ~is_elidable : bool;
+  ~requires_zero_initialization : bool;
+  ~is_copy_constructor : bool;
+} <ocaml field_prefix="xcei_">
+#define cxx_inherited_ctor_init_expr_tuple expr_tuple * cxx_construct_expr_info
+#define cxx_bind_temporary_expr_tuple expr_tuple * cxx_bind_temporary_expr_info
+type cxx_bind_temporary_expr_info = {
+  cxx_temporary : cxx_temporary;
+} <ocaml field_prefix="xbtei_">
+#define materialize_temporary_expr_tuple expr_tuple * materialize_temporary_expr_info
+type materialize_temporary_expr_info = {
+  ?decl_ref : decl_ref option;
+} <ocaml field_prefix="mtei_">
+#define expr_with_cleanups_tuple expr_tuple * expr_with_cleanups_info
+type expr_with_cleanups_info = {
+ ~decl_refs : decl_ref list;
+} <ocaml field_prefix="ewci_">
+type cxx_temporary = pointer
+#define lambda_expr_tuple expr_tuple * lambda_expr_info
+type lambda_expr_info = {
+  lambda_decl: decl;
+} <ocaml field_prefix="lei_">
+#define cxx_new_expr_tuple expr_tuple * cxx_new_expr_info
+type cxx_new_expr_info = {
+  ~is_array : bool;
+  ?array_size_expr : pointer option;
+  ?initializer_expr : pointer option;
+  ~placement_args : pointer list;
+} <ocaml field_prefix="xnei_">
+#define cxx_delete_expr_tuple expr_tuple * cxx_delete_expr_info
+type cxx_delete_expr_info = {
+  ~is_array : bool;
+  destroyed_type : qual_type;
+} <ocaml field_prefix="xdei_">
+#define cxx_default_arg_expr_tuple expr_tuple * cxx_default_expr_info
+type cxx_default_expr_info = {
+  ?init_expr : stmt option;
+} <ocaml field_prefix="xdaei_">
+#define cxx_default_init_expr_tuple expr_tuple * cxx_default_expr_info
+#define type_trait_expr_tuple expr_tuple * type_trait_info
+type type_trait_info = {
+  ~value : bool;
+} <ocaml field_prefix="xtti_">
+#define generic_selection_expr_tuple expr_tuple * generic_selection_info
+type generic_selection_info = {
+  ?value : stmt option;
+} <ocaml field_prefix="gse_">
+#define cxx_noexcept_expr_tuple expr_tuple * cxx_noexcept_expr_info
+type cxx_noexcept_expr_info = {
+  ~value : bool;
+} <ocaml field_prefix="xnee_">
+#define obj_c_message_expr_tuple expr_tuple * obj_c_message_expr_info
+type obj_c_message_expr_info = {
+  selector : string;
+  ~is_definition_found : bool;
+  ?decl_pointer : pointer option;
+  ~receiver_kind <ocaml default="`Instance"> : receiver_kind
+} <ocaml field_prefix="omei_">
+type receiver_kind = [ Instance | Class of qual_type | SuperInstance |
+SuperClass ]
+type selector = string
+#define obj_c_boxed_expr_tuple expr_tuple * objc_boxed_expr_info
+type objc_boxed_expr_info = {
+  ?boxing_method : selector option;
+}  <ocaml field_prefix="obei_">
+#define obj_c_at_catch_stmt_tuple stmt_tuple * obj_c_message_expr_kind
+type obj_c_message_expr_kind = [
+| CatchParam of decl
+| CatchAll
+]
+#define obj_c_encode_expr_tuple expr_tuple * objc_encode_expr_info
+type objc_encode_expr_info = {
+  qual_type : qual_type;
+  raw : string;
+} <ocaml field_prefix="oeei_">
+#define obj_c_selector_expr_tuple expr_tuple * selector
+#define obj_c_protocol_expr_tuple expr_tuple * decl_ref
+#define obj_c_property_ref_expr_tuple expr_tuple * obj_c_property_ref_expr_info
+type obj_c_property_ref_expr_info = {
+  kind : property_ref_kind;
+  ~is_super_receiver : bool;
+  ~is_messaging_getter : bool;
+  ~is_messaging_setter : bool;
+} <ocaml field_prefix="oprei_">
+type property_ref_kind = [
+| MethodRef of obj_c_method_ref_info
+| PropertyRef of decl_ref
+]
+type obj_c_method_ref_info = {
+  ?getter : selector option;
+  ?setter : selector option
+} <ocaml field_prefix="mri_">
+#define obj_c_subscript_ref_expr_tuple expr_tuple * obj_c_subscript_ref_expr_info
+type obj_c_subscript_ref_expr_info = {
+  kind : obj_c_subscript_kind;
+  ?getter : selector option;
+  ?setter : selector option
+} <ocaml field_prefix="osrei_">
+type obj_c_subscript_kind = [ ArraySubscript | DictionarySubscript ]
+#define obj_c_bool_literal_expr_tuple expr_tuple * int
+#define obj_c_availability_check_expr_tuple expr_tuple * obj_c_availability_check_expr_info
+type obj_c_availability_check_expr_info = {
+  ?version : string option;
+} <ocaml field_prefix="oacei_">
+#define obj_c_array_literal_tuple expr_tuple * obj_c_array_literal_expr_info
+type obj_c_array_literal_expr_info = {
+  ?array_method : pointer option;
+} <ocaml field_prefix="oalei_">
+#define obj_c_dictionary_literal_tuple expr_tuple * obj_c_dictionary_literal_expr_info
+type obj_c_dictionary_literal_expr_info = {
+  ?dict_method : pointer option;
+} <ocaml field_prefix="odlei_">
+type stmt = [
+] <ocaml validator="Clang_ast_visit.visit_stmt">
+#define comment_tuple comment_info * comment list
+type comment_info = {
+  parent_pointer : pointer;
+  source_range : source_range;
+} <ocaml field_prefix="ci_">
+type comment = [
+] <ocaml repr="classic">
+type type_ptr = int wrap <ocaml module="Clang_ast_types.TypePtr">
+#define type_tuple type_info
+type type_info = {
+  pointer : pointer;
+  ?desugared_type : type_ptr option;
+} <ocaml field_prefix="ti_">
+#define type_with_child_info type_info * qual_type
+#define qual_type_with_child_info type_info * qual_type
+#define adjusted_type_tuple type_with_child_info
+#define array_type_tuple type_tuple * array_type_info
+type array_type_info = {
+  element_type : qual_type;
+  ?stride : int option;
+} <ocaml field_prefix="arti_">
+#define constant_array_type_tuple array_type_tuple * int
+#define variable_array_type_tuple array_type_tuple * pointer
+#define atomic_type_tuple type_with_child_info
+type attribute_kind = [
+] <ocaml repr="classic">
+type objc_lifetime_attr = [
+  | OCL_None
+  | OCL_ExplicitNone
+  | OCL_Strong
+  | OCL_Weak
+  | OCL_Autoreleasing
+]
+#define attributed_type_tuple type_tuple * attr_type_info
+type attr_type_info = {
+  attr_kind : attribute_kind;
+  ~lifetime <ocaml default="`OCL_None"> : objc_lifetime_attr
+} <ocaml field_prefix="ati_">
+#define block_pointer_type_tuple type_with_child_info
+#define builtin_type_tuple type_tuple * builtin_type_kind
+type builtin_type_kind = [
+]
+#define decltype_type_tuple type_with_child_info
+#define function_type_tuple type_tuple * function_type_info
+type function_type_info = {
+  return_type : qual_type
+} <ocaml field_prefix="fti_">
+#define function_proto_type_tuple function_type_tuple * params_type_info
+type params_type_info = {
+  ~params_type : qual_type list
+} <ocaml field_prefix="pti_">
+#define member_pointer_type_tuple type_with_child_info
+#define obj_c_object_pointer_type_tuple qual_type_with_child_info
+#define obj_c_object_type_tuple type_tuple * objc_object_type_info
+type objc_object_type_info = {
+  base_type : type_ptr;
+  ~protocol_decls_ptr : pointer list;
+  ~type_args : qual_type list;
+} <ocaml field_prefix="ooti_">
+#define obj_c_interface_type_tuple type_tuple * pointer
+#define paren_type_tuple type_with_child_info
+#define pointer_type_tuple qual_type_with_child_info
+#define reference_type_tuple qual_type_with_child_info
+#define tag_type_tuple type_tuple * pointer
+#define typedef_type_tuple type_tuple * typedef_type_info
+type typedef_type_info = {
+  child_type : qual_type;
+  decl_ptr : pointer;
+} <ocaml field_prefix="tti_">
+type attribute_info = {
+  pointer : pointer;
+  source_range : source_range;
+} <ocaml field_prefix="ai_">
+type attr_tuple = attribute_info
+type version_tuple = {
+  major: int;
+  ?minor: int option;
+  ?subminor: int option;
+  ?build: int option;
+} <ocaml field_prefix="vt_">
+#define annotate_attr_tuple attr_tuple * string
+#define availability_attr_tuple attr_tuple * availability_attr_info
+type availability_attr_info = {
+  ?platform: string option;
+  introduced: version_tuple;
+} <ocaml field_prefix="aai_">
+#define sentinel_attr_tuple attr_tuple * sentinel_attr_info
+type sentinel_attr_info = {
+  sentinel: int;
+  null_pos: int;
+} <ocaml field_prefix="sai_">
+#define visibility_attr_tuple attr_tuple * visibility_attr
+type visibility_attr = [
+| DefaultVisibility
+| HiddenVisibility
+| ProtectedVisibility
+] <ocaml repr="classic">
+type attribute = [
+]
+type c_type = [
+] <ocaml repr="classic" validator="Clang_ast_visit.visit_type">

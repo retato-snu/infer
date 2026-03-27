@@ -1,0 +1,16 @@
+(library
+ (name ClangAstParser)
+ (public_name clang_ast_parser)
+ (libraries atdgen-runtime yojson camlzip)
+ (preprocess (pps ppx_deriving.std)))
+
+; Rules to generate OCaml from ATD
+(rule
+ (targets clang_ast_t.ml clang_ast_t.mli)
+ (deps clang_ast.atd)
+ (action (run atdgen -t %{deps})))
+
+(rule
+ (targets clang_ast_j.ml clang_ast_j.mli)
+ (deps clang_ast.atd)
+ (action (run atdgen -j -j-std %{deps})))
